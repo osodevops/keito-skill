@@ -106,6 +106,8 @@ review/pricing permissions and exact captured evidence. Demos must label synthet
 data and show concurrent runs, explicit outcome review and unknown usage/costs;
 an animation or seeded expense is not proof of automatic capture.
 
+A request to update measurement code, processes or skills does not authorize marketing-site copy, visuals or public positioning. Keep controlled product demos separate; public claims need observed usage evidence and an explicit website request.
+
 ## Capture and privacy contract
 
 - `SessionStart` preserves session identity; `UserPromptSubmit` opens a turn;
