@@ -22,6 +22,12 @@ keito auth login
 keito skill install --agent claude-code --agent codex
 ```
 
+For an opt-in tester prerelease, use its exact checksum-verified archive in a
+separate versioned directory and invoke that CLI explicitly. The stable bootstrap
+and Homebrew do not select prereleases. Keep the verified stable CLI separately;
+rollback requires disabling capture and removing the selected candidate adapters
+before switching back, rather than running new hooks against an older CLI.
+
 Select only `--agent codex` or `--agent claude-code` for a single harness. The
 portable installer also requires explicit targets:
 
@@ -90,8 +96,11 @@ hint only; installation does not backfill historical sessions.
 installations registered that filename at turn end. Actual SessionEnd uses
 `session-finalize.sh`. All scripts are thin delegates; none calculates duration,
 searches another session, reads transcripts or submits ordinary time entries.
-The watchdog budgets TERM at 650 ms and KILL 25 ms later, leaving launch/cleanup margin inside the one-second host deadline. A timeout or
-failure requires inspecting CLI status; silence does not mean delivery passed.
+The dispatcher directly becomes the verified native guard, preserving the owned
+process identity. It starts no background shell watchdog or timer process. The
+native guard/core enforce their existing admission and observation bounds;
+silence does not mean capture or delivery passed. Inspect CLI status after a
+refusal, timeout or interrupted handoff.
 
 ```bash
 keito capture status --json
@@ -179,10 +188,10 @@ The guard uses the effective OS user's capture directory (or an explicit
 operational `KEITO_CAPTURE_HOME` override), rejects symlinked parents, and retains
 only a random nonce plus fixed classification bytes. Its short publication lock
 protects flag creation and acknowledgement cleanup; no SQLite or network work
-runs under that lock. A killed preparation remains classifiable. The shell's
-650ms TERM / 675ms KILL watchdog remains inside the host's one-second ceiling;
-the guard reserves additional cleanup margin. This cannot certify a boundary
-before the guard executes its first durable filesystem instruction, or when
+runs under that lock. A killed preparation remains classifiable. The dispatcher preserves the guard's directly owned PID; there is no shell
+timeout signal or background watchdog. Native bounds do not preempt a
+nonreturning OS operation. This cannot certify a boundary before the guard
+executes its first durable filesystem instruction, or when
 storage cannot retain any failure evidence. Such unrecordable startup/storage
 failures remain qualification limits, not successful capture.
 

@@ -37,20 +37,37 @@ keito_isolated_run "$fixture" bash "$repo/keito-time-track/installers/install.sh
 [ "$(cat "$fixture/calls")" = $'skill\ninstall\n--agent\ncodex' ]
 keito_isolated_run "$fixture" bash "$repo/keito-time-track/installers/uninstall.sh" --agent codex
 [ "$(cat "$fixture/calls")" = $'skill\nuninstall\n--agent\ncodex' ]
+export KEITO_SHELL_TEST_GUARD_PID="$fixture/guard-pid"
+export KEITO_SHELL_TEST_LAUNCH_PID="$fixture/launch-pid"
 for event in session-start prompt stop interrupt session-end; do
   export KEITO_CAPTURE_GUARD_BIN="$fixture/guard"
   cat > "$KEITO_CAPTURE_GUARD_BIN" <<'GUARD'
 #!/usr/bin/env bash
+printf '%s\n' "$$" > "$KEITO_SHELL_TEST_GUARD_PID"
 printf '%s\n' "$@" > "$KEITO_SHELL_TEST_CALLS"
 cat >/dev/null
 GUARD
   chmod 700 "$KEITO_CAPTURE_GUARD_BIN"
   output=$(printf '%s' '{"private":"discard"}' | keito_isolated_run "$fixture" bash "$repo/keito-time-track/hooks/dispatch.sh" --agent codex --event "$event" --harness-version 0.167.0 2>&1)
   [ -z "$output" ]
-  expected=$(printf -- '--core\n%s\n--agent\ncodex\n--event\n%s\n--harness-version\n0.167.0' "$KEITO_CLI_BIN" "$event")
+  expected=$(printf -- '--internal-dispatch-v2\n--core\n%s\n--agent\ncodex\n--event\n%s\n--harness-version\n0.167.0' "$KEITO_CLI_BIN" "$event")
   [ "$(cat "$fixture/calls")" = "$expected" ]
 done
+# The dispatch shell must become the guard, preserving the directly owned PID.
+# Variables expand in the directly execing fixture shell.
+# shellcheck disable=SC2016
+keito_isolated_run "$fixture" bash -c '
+  printf "%s\n" "$$" > "$KEITO_SHELL_TEST_LAUNCH_PID"
+  exec bash "$1" --agent codex --event stop --harness-version 0.167.0
+' dispatch-owner "$repo/keito-time-track/hooks/dispatch.sh" </dev/null
+cmp "$fixture/launch-pid" "$fixture/guard-pid"
+# An executable whose owned interpreter is absent must remain silent/fail-open.
 rm "$fixture/calls"
+printf '#!%s\n' "$fixture/no-such-owned-interpreter" > "$KEITO_CAPTURE_GUARD_BIN"
+chmod 700 "$KEITO_CAPTURE_GUARD_BIN"
+output=$(keito_isolated_run "$fixture" bash "$repo/keito-time-track/hooks/dispatch.sh" --agent codex --event stop --harness-version 0.167.0 </dev/null 2>&1)
+[ -z "$output" ]
+[ ! -e "$fixture/calls" ]
 KEITO_CAPTURE_GUARD_BIN=relative keito_isolated_run "$fixture" bash "$repo/keito-time-track/hooks/dispatch.sh" --agent codex --event stop --harness-version 0.167.0
 [ ! -e "$fixture/calls" ]
 for spec in status pause resume disable; do
